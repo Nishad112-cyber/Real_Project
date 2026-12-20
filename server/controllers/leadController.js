@@ -1,0 +1,225 @@
+const { syncLeadToSheet } = require("../services/sheetService");
+const Lead = require("../models/Lead");
+
+
+
+const createManualLead = async (req, res) => {
+    try {
+        const { phone, firstMessage, customerName } = req.body;
+
+        if (!phone || !/^\+?[0-9]{10,15}$/.test(phone)) {
+            return res.status(400).json({
+                message: "Please enter a valid phone number"
+            });
+        }
+
+        const newLead = await Lead.create({
+            customerName: customerName || "",
+            phone,
+            firstMessage: firstMessage || "",
+            source: "Manual",
+            workflowStatus: "Unassigned"
+        });
+
+      try {
+    await syncLeadToSheet(newLead);
+} catch (sheetError) {
+    console.error("Google Sheet Sync Error:", sheetError.message);
+}
+
+
+        const leadWithWorker = await Lead.findById(newLead._id)
+            .populate("assignedTo", "name email");
+
+        res.status(201).json({
+            success: true,
+            message: "Lead created successfully. Waiting for manual assignment.",
+            lead: leadWithWorker
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            message: error.message
+        });
+    }
+};
+
+
+
+// Get logged-in worker's leads
+const getMyLeads = async (req, res) => {
+    try {
+        const leads = await Lead.find({
+            assignedTo: req.user.id
+        }).sort({ receivedAt: -1 });
+
+        res.status(200).json({
+            success: true,
+            totalLeads: leads.length,
+            leads
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            message: error.message
+        });
+    }
+};
+
+
+const updateLead = async (req, res) => {
+    try {
+        const {
+            status,
+            review,
+            location,
+            responseStatuses,
+            followUpAt
+        } = req.body;
+
+        const lead = await Lead.findOne({
+            _id: req.params.id,
+            assignedTo: req.user.id
+        });
+
+        if (!lead) {
+            return res.status(404).json({
+                message: "Lead not found"
+            });
+        }
+
+        if (
+            ["Final Submitted", "Approved"].includes(
+                lead.workflowStatus
+            )
+        ) {
+            return res.status(400).json({
+                message: "This lead has already been submitted"
+            });
+        }
+
+        if (status === "Final") {
+            return res.status(403).json({
+                message: "Only Admin can approve a final lead"
+            });
+        }
+
+        if (status !== undefined && status !== "Pending") {
+            return res.status(400).json({
+                message: "Invalid lead status"
+            });
+        }
+
+        if (review !== undefined) {
+            lead.review = review;
+        }
+
+        if (location !== undefined) {
+            lead.location = location;
+        }
+
+        if (responseStatuses !== undefined) {
+            if (!Array.isArray(responseStatuses)) {
+                return res.status(400).json({
+                    message: "Response statuses must be an array"
+                });
+            }
+
+            lead.responseStatuses = responseStatuses;
+        }
+
+        if (followUpAt !== undefined) {
+            lead.followUpAt = followUpAt || null;
+        }
+
+        lead.workflowStatus = "In Progress";
+
+        await lead.save();
+
+        const updatedLead = await Lead.findById(lead._id)
+            .populate("assignedTo", "name email");
+
+        res.status(200).json({
+            success: true,
+            message: "Lead updated successfully",
+            lead: updatedLead
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            message: error.message
+        });
+    }
+};
+
+
+const submitFinalLead = async (req, res) => {
+    try {
+        const { customerName, workerSubmission, price } = req.body;
+
+        const lead = await Lead.findOne({
+            _id: req.params.id,
+            assignedTo: req.user.id
+        });
+
+        if (!lead) {
+            return res.status(404).json({
+                message: "Lead not found"
+            });
+        }
+
+        if (
+            ["Final Submitted", "Approved"].includes(
+                lead.workflowStatus
+            )
+        ) {
+            return res.status(400).json({
+                message: "Lead already submitted"
+            });
+        }
+
+        if (!workerSubmission || !workerSubmission.address) {
+            return res.status(400).json({
+                message: "Final customer address is required"
+            });
+        }
+
+        if (price === undefined || price === null || price === "" || !Number.isFinite(Number(price)) || Number(price) < 0) {
+    return res.status(400).json({
+        message: "Please enter a valid price"
+    });
+}
+
+        if (customerName !== undefined) {
+            lead.customerName = customerName;
+        }
+
+       lead.workerSubmission = {
+    ...workerSubmission,
+    price: Number(price)
+};
+        lead.workflowStatus = "Final Submitted";
+        lead.submittedAt = new Date();
+
+        await lead.save();
+
+        res.status(200).json({
+            success: true,
+            message: "Final details submitted for Admin approval",
+            lead
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            message: error.message
+        });
+    }
+};
+
+
+module.exports = {
+    createManualLead,
+    getMyLeads,
+    updateLead,
+    submitFinalLead
+};
