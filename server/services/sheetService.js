@@ -15,6 +15,16 @@ const getSheetsClient = async () => {
     });
 };
 
+// Format date for Google Sheet: 12 Dec
+const formatSheetDate = (date) => {
+    if (!date) return "";
+
+    return new Date(date).toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short"
+    });
+};
+
 // Get next serial number from Sheet
 const getNextSerialNumber = async (sheets, spreadsheetId, sheetName) => {
     const response = await sheets.spreadsheets.values.get({
@@ -50,7 +60,7 @@ const syncLeadToSheet = async (lead) => {
         serialNumber,
         lead.phone || "",
         lead.firstMessage || "",
-        lead.receivedAt || ""
+       formatSheetDate(lead.receivedAt)
     ];
 
     await sheets.spreadsheets.values.append({
@@ -105,7 +115,7 @@ const syncApprovedLeadToSheet = async (lead) => {
         lead.phone || "",
         lead.workerSubmission?.price ?? "",
         completeAddress,
-        lead.approvedAt || ""
+        formatSheetDate(lead.approvedAt)
     ];
 
     await sheets.spreadsheets.values.append({
@@ -123,3 +133,4 @@ module.exports = {
     syncLeadToSheet,
     syncApprovedLeadToSheet
 };
+
