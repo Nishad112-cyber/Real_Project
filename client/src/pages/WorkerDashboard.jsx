@@ -209,92 +209,76 @@ useEffect(() => {
         }
     };
 
-    const handleFinalSubmit = async (lead) => {
-        const edit = edits[lead._id] || {};
+    
+const handleFinalSubmit = async (lead) => {
+    const edit = edits[lead._id] || {};
 
-        const address = {
-            ...EMPTY_ADDRESS,
-            ...(edit.address || {})
-        };
-
-        const customerName = (edit.customerName || "").trim();
-        const finalDetails = (edit.finalDetails || "").trim();
-        const price = Number(edit.price);
-
-        if (!customerName) {
-            alert("Please enter customer name.");
-            return;
-        }
-
-        if (
-            !address.village.trim() ||
-            !address.postOffice.trim() ||
-            !address.district.trim() ||
-            !address.state.trim() ||
-            !address.pinCode.trim()
-        ) {
-            alert(
-                "Please complete Village, Post Office, District, State and PIN Code."
-            );
-            return;
-        }
-
-        if (!/^\d{6}$/.test(address.pinCode.trim())) {
-            alert("Please enter a valid 6-digit PIN Code.");
-            return;
-        }
-
-        if (!finalDetails) {
-            alert("Please enter final details.");
-            return;
-        }
-
-        if (
-            edit.price === "" ||
-            edit.price === undefined ||
-            !Number.isFinite(price) ||
-            price < 0
-        ) {
-            alert("Please enter a valid price (zero or more).");
-            return;
-        }
-
-        try {
-            setSubmittingId(lead._id);
-
-            const response = await API.post(
-                `/leads/${lead._id}/submit-final`,
-                {
-                    customerName,
-                    workerSubmission: {
-                        address,
-                        finalDetails
-                    },
-                    price
-                }
-            );
-
-            setLeads((prev) =>
-                prev.map((item) =>
-                    item._id === lead._id ? response.data.lead : item
-                )
-            );
-
-            setEdits((prev) => ({
-                ...prev,
-                [lead._id]: {}
-            }));
-
-            alert("Final details submitted to Admin for approval!");
-        } catch (err) {
-            alert(
-                err.response?.data?.message ||
-                "Unable to submit final details."
-            );
-        } finally {
-            setSubmittingId(null);
-        }
+    const address = {
+        ...EMPTY_ADDRESS,
+        ...(edit.address || {})
     };
+
+    const customerName = (edit.customerName || "").trim();
+    const finalDetails = (edit.finalDetails || "").trim();
+    const pinCode = (address.pinCode || "").trim();
+
+    const price =
+        edit.price === "" || edit.price === undefined
+            ? null
+            : Number(edit.price);
+
+    // PIN Code optional hai, lekin bharne par 6 digit hona chahiye
+    if (pinCode && !/^\d{6}$/.test(pinCode)) {
+        alert("Please enter a valid 6-digit PIN Code.");
+        return;
+    }
+
+    // Price optional hai, lekin bharne par valid hona chahiye
+    if (
+        price !== null &&
+        (!Number.isFinite(price) || price < 0)
+    ) {
+        alert("Please enter a valid price (zero or more).");
+        return;
+    }
+
+    try {
+        setSubmittingId(lead._id);
+
+        const response = await API.post(
+            `/leads/${lead._id}/submit-final`,
+            {
+                customerName,
+                workerSubmission: {
+                    address,
+                    finalDetails
+                },
+                price
+            }
+        );
+
+        setLeads((prev) =>
+            prev.map((item) =>
+                item._id === lead._id ? response.data.lead : item
+            )
+        );
+
+        setEdits((prev) => ({
+            ...prev,
+            [lead._id]: {}
+        }));
+
+        alert("Final details submitted to Admin for approval!");
+    } catch (err) {
+        alert(
+            err.response?.data?.message ||
+            "Unable to submit final details."
+        );
+    } finally {
+        setSubmittingId(null);
+    }
+};
+
 
     const handleLogout = () => {
         localStorage.removeItem("token");
