@@ -6,9 +6,12 @@ const router = express.Router();
 const {
     createManualLead,
     getMyLeads,
+    getMyPerformance,
     updateLead,
      submitFinalLead
 } = require("../controllers/leadController");
+
+
 
 const {
     protect,
@@ -25,6 +28,9 @@ router.post(
 
 // Get logged-in worker's leads
 router.get("/my-leads", protect, getMyLeads);
+
+// Get logged-in worker's performance
+router.get("/my-performance", protect, getMyPerformance);
 
 // Update a lead
 router.put("/:id", protect, updateLead);

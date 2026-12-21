@@ -67,6 +67,79 @@ const getMyLeads = async (req, res) => {
 };
 
 
+
+const getMyPerformance = async (req, res) => {
+    try {
+        const period = req.query.period || "all";
+
+        let startDate = null;
+        const now = new Date();
+
+        // Indian Standard Time ke according date filtering
+        const istDate = new Date(
+            now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" })
+        );
+
+        if (period === "day") {
+            startDate = new Date(istDate);
+            startDate.setHours(0, 0, 0, 0);
+        } else if (period === "week") {
+            startDate = new Date(istDate);
+            const day = startDate.getDay();
+            startDate.setDate(startDate.getDate() - (day === 0 ? 6 : day - 1));
+            startDate.setHours(0, 0, 0, 0);
+        } else if (period === "month") {
+            startDate = new Date(
+                istDate.getFullYear(),
+                istDate.getMonth(),
+                1
+            );
+        }
+
+        const filter = {
+            assignedTo: req.user.id
+        };
+
+        if (startDate) {
+            filter.receivedAt = { $gte: startDate };
+        }
+
+        const leads = await Lead.find(filter);
+
+        const total = leads.length;
+        const final = leads.filter(
+            lead => lead.workflowStatus === "Approved"
+        ).length;
+
+        const pending = leads.filter(
+            lead => lead.workflowStatus === "Final Submitted"
+        ).length;
+
+        const remaining = total - final - pending;
+
+        const conversionRate = total
+            ? Number(((final / total) * 100).toFixed(2))
+            : 0;
+
+        res.status(200).json({
+            success: true,
+            performance: {
+                total,
+                final,
+                pending,
+                remaining,
+                conversionRate
+            }
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            message: error.message
+        });
+    }
+};
+
+
 const updateLead = async (req, res) => {
     try {
         const {
@@ -220,6 +293,7 @@ const submitFinalLead = async (req, res) => {
 module.exports = {
     createManualLead,
     getMyLeads,
+    getMyPerformance,
     updateLead,
     submitFinalLead
 };

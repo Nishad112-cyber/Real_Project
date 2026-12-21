@@ -892,3 +892,137 @@
         max-width: 100%;
     }
 }
+
+
+/* ===== WORKER PERFORMANCE SECTION ===== */
+
+.worker-performance-section {
+    background: #ffffff;
+    padding: 26px;
+    margin-bottom: 28px;
+    border-radius: 16px;
+    border: 1px solid #e8edf3;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04);
+}
+
+.worker-performance-section .worker-section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.worker-performance-section select {
+    padding: 11px 14px;
+    border: 1px solid #dce3eb;
+    border-radius: 8px;
+    background: #fff;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.worker-performance-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.worker-performance-card {
+    padding: 20px;
+    background: #f8fafc;
+    border: 1px solid #e8edf3;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.worker-performance-card span {
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.worker-performance-card strong {
+    color: #172033;
+    font-size: 28px;
+    font-weight: 750;
+}
+
+.worker-performance-chart {
+    margin-top: 26px;
+    padding: 20px;
+    background: #f8fafc;
+    border-radius: 12px;
+}
+
+.worker-performance-chart h3 {
+    margin: 0 0 18px;
+    font-size: 16px;
+    color: #172033;
+}
+
+.worker-performance-bar {
+    display: flex;
+    width: 100%;
+    height: 22px;
+    overflow: hidden;
+    border-radius: 20px;
+    background: #e2e8f0;
+}
+
+.performance-final {
+    background: #16a34a;
+}
+
+.performance-pending {
+    background: #f59e0b;
+}
+
+.performance-remaining {
+    background: #64748b;
+}
+
+.worker-performance-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 22px;
+    margin-top: 15px;
+    font-size: 13px;
+    color: #475569;
+}
+
+@media (max-width: 1000px) {
+    .worker-performance-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .worker-performance-section {
+        padding: 16px;
+    }
+
+    .worker-performance-section .worker-section-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .worker-performance-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .worker-performance-card {
+        padding: 14px;
+    }
+
+    .worker-performance-card strong {
+        font-size: 23px;
+    }
+
+    .worker-performance-legend {
+        gap: 12px;
+    }
+}

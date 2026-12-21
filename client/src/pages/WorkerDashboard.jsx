@@ -59,6 +59,9 @@ function WorkerDashboard() {
     const [submittingId, setSubmittingId] = useState(null);
     const [edits, setEdits] = useState({});
 
+    const [performance, setPerformance] = useState(null);
+const [performancePeriod, setPerformancePeriod] = useState("all");
+
     const user = JSON.parse(localStorage.getItem("user") || "{}");
 
     const totalLeads = leads.length;
@@ -105,10 +108,28 @@ function WorkerDashboard() {
             setLoading(false);
         }
     };
+         
+const fetchPerformance = async () => {
+    try {
+        const response = await API.get(
+            `/leads/my-performance?period=${performancePeriod}`
+        );
+
+        setPerformance(response.data.performance);
+    } catch (err) {
+        console.error("Unable to load performance:", err);
+    }
+};
+
+
 
     useEffect(() => {
-        fetchLeads();
-    }, []);
+    fetchLeads();
+}, []);
+
+useEffect(() => {
+    fetchPerformance();
+}, [performancePeriod]);
 
     const updateEdit = (leadId, field, value) => {
         setEdits((prev) => ({
@@ -333,6 +354,102 @@ function WorkerDashboard() {
                     <small>Sent for Admin review or approved</small>
                 </div>
             </section>
+
+
+<section className="worker-performance-section">
+
+    <div className="worker-section-heading">
+        <div>
+            <span className="worker-eyebrow">MY PERFORMANCE</span>
+            <h2>My Work Performance</h2>
+            <p>Track your leads, final submissions and conversion rate.</p>
+        </div>
+
+        <select
+            value={performancePeriod}
+            onChange={(e) => setPerformancePeriod(e.target.value)}
+        >
+            <option value="all">All Time</option>
+            <option value="day">Today</option>
+            <option value="week">This Week</option>
+            <option value="month">This Month</option>
+        </select>
+    </div>
+
+    {performance && (
+        <>
+            <div className="worker-performance-grid">
+
+                <div className="worker-performance-card">
+                    <span>Total Leads</span>
+                    <strong>{performance.total}</strong>
+                </div>
+
+                <div className="worker-performance-card">
+                    <span>Final</span>
+                    <strong>{performance.final}</strong>
+                </div>
+
+                <div className="worker-performance-card">
+                    <span>Pending</span>
+                    <strong>{performance.pending}</strong>
+                </div>
+
+                <div className="worker-performance-card">
+                    <span>Remaining</span>
+                    <strong>{performance.remaining}</strong>
+                </div>
+
+                <div className="worker-performance-card">
+                    <span>Conversion Rate</span>
+                    <strong>{performance.conversionRate}%</strong>
+                </div>
+
+            </div>
+
+            <div className="worker-performance-chart">
+                <h3>Lead Performance Overview</h3>
+
+                <div className="worker-performance-bar">
+                    {performance.total > 0 && (
+                        <>
+                            <div
+                                className="performance-final"
+                                style={{
+                                    width: `${(performance.final / performance.total) * 100}%`
+                                }}
+                            />
+
+                            <div
+                                className="performance-pending"
+                                style={{
+                                    width: `${(performance.pending / performance.total) * 100}%`
+                                }}
+                            />
+
+                            <div
+                                className="performance-remaining"
+                                style={{
+                                    width: `${(performance.remaining / performance.total) * 100}%`
+                                }}
+                            />
+                        </>
+                    )}
+                </div>
+
+                <div className="worker-performance-legend">
+                    <span>Final: {performance.final}</span>
+                    <span>Pending: {performance.pending}</span>
+                    <span>Remaining: {performance.remaining}</span>
+                </div>
+            </div>
+        </>
+    )}
+
+</section>
+
+
+
 
             <section className="worker-leads-section">
 
