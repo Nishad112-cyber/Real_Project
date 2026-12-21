@@ -1,9 +1,11 @@
 
 const express = require("express");
-
 const router = express.Router();
 
-// WhatsApp webhook verification
+const Lead = require("../models/Lead");
+const { syncLeadToSheet } = require("../services/sheetService");
+
+// Meta webhook verification (existing route preserved)
 router.get("/", (req, res) => {
     const mode = req.query["hub.mode"];
     const token = req.query["hub.verify_token"];
@@ -19,14 +21,81 @@ router.get("/", (req, res) => {
     return res.sendStatus(403);
 });
 
+// MacroDroid notification receiver
+router.post("/", async (req, res) => {
+    try {
+        // Security check
+        const secret = req.headers["x-macro-token"];
 
-// Receive incoming WhatsApp webhook events
-router.post("/", (req, res) => {
-    console.log("WhatsApp webhook event received");
+        if (
+            !process.env.WHATSAPP_MACRO_TOKEN ||
+            secret !== process.env.WHATSAPP_MACRO_TOKEN
+        ) {
+            return res.status(401).json({
+                success: false,
+                message: "Unauthorized request"
+            });
+        }
 
-    // Meta ko successful acknowledgement
-    res.sendStatus(200);
+        const { phone, message, customerName } = req.body;
+
+        if (!phone || !/^\+?[0-9]{10,15}$/.test(phone)) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid phone number is required"
+            });
+        }
+
+        if (!message || !message.trim()) {
+            return res.status(400).json({
+                success: false,
+                message: "Message is required"
+            });
+        }
+
+        // Prevent duplicate leads for the same phone
+        const existingLead = await Lead.findOne({ phone });
+
+        if (existingLead) {
+            return res.status(200).json({
+                success: true,
+                duplicate: true,
+                message: "Lead already exists"
+            });
+        }
+
+        const newLead = await Lead.create({
+            phone,
+            customerName: customerName || "",
+            firstMessage: message.trim(),
+            source: "WhatsApp",
+            workflowStatus: "Unassigned"
+        });
+
+        // Sync to Google Sheet
+        try {
+            await syncLeadToSheet(newLead);
+        } catch (sheetError) {
+            console.error(
+                "WhatsApp Google Sheet Sync Error:",
+                sheetError.message
+            );
+        }
+
+        return res.status(201).json({
+            success: true,
+            message: "WhatsApp lead saved successfully",
+            leadId: newLead._id
+        });
+
+    } catch (error) {
+        console.error("WhatsApp API Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
 });
-
 
 module.exports = router;
