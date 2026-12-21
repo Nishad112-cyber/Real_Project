@@ -20,22 +20,10 @@ const formatSheetDate = (date) => {
     if (!date) return "";
 
     return new Date(date).toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "short"
-    });
-};
-
-// Get next serial number from Sheet
-const getNextSerialNumber = async (sheets, spreadsheetId, sheetName) => {
-    const response = await sheets.spreadsheets.values.get({
-        spreadsheetId,
-        range: `'${sheetName}'!A:A`
-    });
-
-    const rows = response.data.values || [];
-
-    // Row 1 contains headers
-    return rows.length;
+    day: "numeric",
+    month: "short",
+    year: "2-digit"
+});
 };
 
 // Incoming leads -> Pending Tab
@@ -50,22 +38,15 @@ const syncLeadToSheet = async (lead) => {
 
     const sheets = await getSheetsClient();
 
-    const serialNumber = await getNextSerialNumber(
-        sheets,
-        spreadsheetId,
-        "Pending"
-    );
-
     const row = [
-        serialNumber,
         lead.phone || "",
         lead.firstMessage || "",
-       formatSheetDate(lead.receivedAt)
+        formatSheetDate(lead.receivedAt)
     ];
 
     await sheets.spreadsheets.values.append({
         spreadsheetId,
-        range: "'Pending'!A:D",
+        range: "'Pending'!A:C",
         valueInputOption: "USER_ENTERED",
         insertDataOption: "INSERT_ROWS",
         requestBody: {
@@ -92,12 +73,6 @@ const syncApprovedLeadToSheet = async (lead) => {
 
     const sheets = await getSheetsClient();
 
-    const serialNumber = await getNextSerialNumber(
-        sheets,
-        spreadsheetId,
-        "Final"
-    );
-
     const address = lead.workerSubmission?.address || {};
 
     const completeAddress = [
@@ -110,7 +85,6 @@ const syncApprovedLeadToSheet = async (lead) => {
     ].filter(Boolean).join(", ");
 
     const row = [
-        serialNumber,
         lead.customerName || "",
         lead.phone || "",
         lead.workerSubmission?.price ?? "",
@@ -120,7 +94,7 @@ const syncApprovedLeadToSheet = async (lead) => {
 
     await sheets.spreadsheets.values.append({
         spreadsheetId,
-        range: "'Final'!A:F",
+        range: "'Final'!A:E",
         valueInputOption: "USER_ENTERED",
         insertDataOption: "INSERT_ROWS",
         requestBody: {
@@ -133,4 +107,3 @@ module.exports = {
     syncLeadToSheet,
     syncApprovedLeadToSheet
 };
-
