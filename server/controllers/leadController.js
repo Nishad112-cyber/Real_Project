@@ -226,6 +226,7 @@ const updateLead = async (req, res) => {
 };
 
 
+
 const submitFinalLead = async (req, res) => {
     try {
         const { customerName, workerSubmission, price } = req.body;
@@ -251,26 +252,39 @@ const submitFinalLead = async (req, res) => {
             });
         }
 
-        if (!workerSubmission || !workerSubmission.address) {
+        // Price optional hai; bharne par hi validation hogi
+        if (
+            price !== undefined &&
+            price !== null &&
+            price !== "" &&
+            (!Number.isFinite(Number(price)) || Number(price) < 0)
+        ) {
             return res.status(400).json({
-                message: "Final customer address is required"
+                message: "Please enter a valid price"
             });
         }
 
-        if (price === undefined || price === null || price === "" || !Number.isFinite(Number(price)) || Number(price) < 0) {
-    return res.status(400).json({
-        message: "Please enter a valid price"
-    });
-}
-
         if (customerName !== undefined) {
-            lead.customerName = customerName;
+            lead.customerName = customerName.trim();
         }
 
-       lead.workerSubmission = {
-    ...workerSubmission,
-    price: Number(price)
-};
+        const submission = workerSubmission || {};
+        const submittedPrice =
+            price === undefined || price === null || price === ""
+                ? undefined
+                : Number(price);
+
+        lead.workerSubmission = {
+            ...(lead.workerSubmission?.toObject?.() || {}),
+            ...submission,
+            address: {
+                ...(lead.workerSubmission?.address?.toObject?.() || {}),
+                ...(submission.address || {})
+            },
+            finalDetails: submission.finalDetails || "",
+            price: submittedPrice
+        };
+
         lead.workflowStatus = "Final Submitted";
         lead.submittedAt = new Date();
 
@@ -288,6 +302,7 @@ const submitFinalLead = async (req, res) => {
         });
     }
 };
+
 
 
 module.exports = {

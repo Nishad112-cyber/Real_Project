@@ -763,7 +763,7 @@ const handleFinalSubmit = async (lead) => {
                                                 </div>
                                             </div>
 
-                                            <label>Customer Name *</label>
+                                            <label>Customer Name </label>
 
                                             <input
                                                 type="text"
@@ -785,7 +785,7 @@ const handleFinalSubmit = async (lead) => {
                                             <div className="worker-address-grid">
 
                                                 <div>
-                                                    <label>Village *</label>
+                                                    <label>Village </label>
                                                     <input
                                                         value={address.village}
                                                         placeholder="Village"
@@ -803,7 +803,7 @@ const handleFinalSubmit = async (lead) => {
                                                 </div>
 
                                                 <div>
-                                                    <label>Post Office *</label>
+                                                    <label>Post Office </label>
                                                     <input
                                                         value={address.postOffice}
                                                         placeholder="Post Office"
@@ -821,7 +821,7 @@ const handleFinalSubmit = async (lead) => {
                                                 </div>
 
                                                 <div>
-                                                    <label>District *</label>
+                                                    <label>District </label>
                                                     <input
                                                         value={address.district}
                                                         placeholder="District"
@@ -839,7 +839,7 @@ const handleFinalSubmit = async (lead) => {
                                                 </div>
 
                                                 <div>
-                                                    <label>State *</label>
+                                                    <label>State </label>
                                                     <input
                                                         value={address.state}
                                                         placeholder="State"
@@ -857,7 +857,7 @@ const handleFinalSubmit = async (lead) => {
                                                 </div>
 
                                                 <div>
-                                                    <label>PIN Code *</label>
+                                                    <label>PIN Code </label>
                                                     <input
                                                         inputMode="numeric"
                                                         maxLength={6}
@@ -898,7 +898,7 @@ const handleFinalSubmit = async (lead) => {
 
                                             </div>
 
-                                            <label>Final Details *</label>
+                                            <label>Final Details </label>
 
                                             <textarea
                                                 placeholder="Enter finalized customer details..."
@@ -916,7 +916,7 @@ const handleFinalSubmit = async (lead) => {
                                                 }
                                             />
 
-                                            <label>Final Price *</label>
+                                            <label>Final Price </label>
 
                                             <input
                                                 type="number"
