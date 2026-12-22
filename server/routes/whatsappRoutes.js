@@ -168,6 +168,7 @@ router.post("/", async (req, res) => {
     }
 
     // Existing MacroDroid receiver preserved
+        // Existing MacroDroid receiver preserved (UPDATED FOR REAL WHATSAPP NOTIFICATIONS)
     try {
         const secret = req.headers["x-macro-token"];
 
@@ -181,25 +182,35 @@ router.post("/", async (req, res) => {
             });
         }
 
-        const { phone, message, customerName } = req.body;
+        const { phone: rawPhone, message, customerName } = req.body;
 
         console.log("MacroDroid Payload:", req.body);
 
-        if (!phone || !/^\+?[0-9]{10,15}$/.test(phone)) {
+        // Spaces, '+', '-', ya '~Name' hata kar sirf digits nikalein
+        const digitsOnly = String(rawPhone || "").replace(/\D/g, "");
+
+        if (digitsOnly.length < 10 || digitsOnly.length > 15) {
             return res.status(400).json({
                 success: false,
                 message: "Valid phone number is required"
             });
         }
 
-        if (!message || !message.trim()) {
+        // Standard format mein rakhein (e.g., +919876543210)
+        const cleanPhone = digitsOnly.length === 10 ? `+91${digitsOnly}` : `+${digitsOnly}`;
+
+        if (!message || !String(message).trim()) {
             return res.status(400).json({
                 success: false,
                 message: "Message is required"
             });
         }
 
-        const existingLead = await Lead.findOne({ phone });
+        // Duplicate check (+91 ke saath aur bina +91 ke dono check karega)
+        const last10 = digitsOnly.slice(-10);
+        const existingLead = await Lead.findOne({
+            phone: { $regex: `${last10}$` }
+        });
 
         if (existingLead) {
             return res.status(200).json({
@@ -210,9 +221,9 @@ router.post("/", async (req, res) => {
         }
 
         const newLead = await Lead.create({
-            phone,
+            phone: cleanPhone,
             customerName: customerName || "",
-            firstMessage: message.trim(),
+            firstMessage: String(message).trim(),
             source: "WhatsApp",
             workflowStatus: "Unassigned"
         });
@@ -240,6 +251,7 @@ router.post("/", async (req, res) => {
             message: "Internal server error"
         });
     }
+
 });
 
 module.exports = router;
