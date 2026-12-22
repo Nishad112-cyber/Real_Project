@@ -38,6 +38,7 @@ router.post("/", async (req, res) => {
         }
 
         const { phone, message, customerName } = req.body;
+        console.log("MacroDroid Payload:", req.body);
 
         if (!phone || !/^\+?[0-9]{10,15}$/.test(phone)) {
             return res.status(400).json({
