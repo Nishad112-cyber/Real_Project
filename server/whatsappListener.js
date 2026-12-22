@@ -107,7 +107,6 @@ async function startWhatsAppListener() {
                 console.log("WhatsApp connection closed. Reconnecting:", shouldReconnect);
 
                 if (statusCode === DisconnectReason.loggedOut) {
-                    // Agar phone se logout kiya gaya toh purana session delete karke naya QR banayein
                     await WAAuth.deleteMany({});
                     latestQR = null;
                 }
@@ -135,6 +134,10 @@ async function startWhatsAppListener() {
                 const digitsOnly = rawId.split("@")[0].replace(/\D/g, "");
                 if (digitsOnly.length < 10 || digitsOnly.length > 15) continue;
 
+                // Keval 10-digit mobile number nikalein (bina +91 ke)
+                const cleanPhone = digitsOnly.slice(-10);
+
+                // First message text nikalein
                 const messageText =
                     msg.message.conversation ||
                     msg.message.extendedTextMessage?.text ||
@@ -142,12 +145,10 @@ async function startWhatsAppListener() {
                     msg.message.videoMessage?.caption ||
                     "New WhatsApp Inquiry";
 
-                const cleanPhone = `+${digitsOnly}`;
-                const last10 = digitsOnly.slice(-10);
-
                 try {
+                    // Duplicate check (chahe purana number +91 ke saath save ho ya bina +91 ke)
                     const existingLead = await Lead.findOne({
-                        phone: { $regex: `${last10}$` }
+                        phone: { $regex: `${cleanPhone}$` }
                     });
 
                     if (existingLead) {
@@ -155,6 +156,7 @@ async function startWhatsAppListener() {
                         continue;
                     }
 
+                    // Keval 10-digit number aur firstMessage save karein
                     const newLead = await Lead.create({
                         phone: cleanPhone,
                         customerName: msg.pushName || "",
@@ -163,7 +165,7 @@ async function startWhatsAppListener() {
                         workflowStatus: "Unassigned"
                     });
 
-                    console.log("🎉 NAYI LEAD CRM MEIN SAVE HO GAYI:", cleanPhone);
+                    console.log("🎉 NAYI LEAD CRM MEIN SAVE HO GAYI:", cleanPhone, "| First Message:", messageText.trim());
 
                     try {
                         await syncLeadToSheet(newLead);
