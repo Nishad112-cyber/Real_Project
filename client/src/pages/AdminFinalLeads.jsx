@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../api/axios";
@@ -33,6 +32,19 @@ function AdminFinalLeads() {
 
         fetchFinalLeads();
     }, []);
+
+    const handleDeleteLead = async (lead) => {
+        if (!window.confirm(`Delete approved lead ${lead.phone} from CRM? (Google Sheet data safe rahega)`)) {
+            return;
+        }
+
+        try {
+            await API.delete(`/admin/leads/${lead._id}`);
+            setLeads((prev) => prev.filter((item) => item._id !== lead._id));
+        } catch (err) {
+            alert(err.response?.data?.message || "Unable to delete lead.");
+        }
+    };
 
     const formatDate = (date) => {
         if (!date) return "-";
@@ -100,7 +112,17 @@ function AdminFinalLeads() {
                                             </a>
                                         </div>
 
-                                        <span>APPROVED</span>
+                                        <div className="final-lead-actions">
+                                            <span>APPROVED</span>
+                                            <button
+                                                type="button"
+                                                className="final-lead-delete-btn"
+                                                onClick={() => handleDeleteLead(lead)}
+                                                title="Delete Lead"
+                                            >
+                                                Delete
+                                            </button>
+                                        </div>
                                     </div>
 
                                     <div className="final-lead-details">
