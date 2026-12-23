@@ -12,14 +12,12 @@ const QRCode = require("qrcode");
 const Lead = require("./models/Lead");
 const { syncLeadToSheet } = require("./services/sheetService");
 
-// MongoDB mein WhatsApp session keys store karne ka chhota schema (~25 KB total)
 const waAuthSchema = new mongoose.Schema({
     _id: String,
     data: String
 });
 const WAAuth = mongoose.models.WAAuth || mongoose.model("WAAuth", waAuthSchema);
 
-// Custom MongoDB Auth State (Render restart hone par bhi session safe rahega)
 async function useMongoDBAuthState() {
     const writeData = async (data, id) => {
         const serialized = JSON.stringify(data, BufferJSON.replacer);
@@ -74,13 +72,34 @@ async function useMongoDBAuthState() {
 
 let latestQR = null;
 let connectionStatus = "Disconnected";
+let activeSock = null;
+let isStarting = false;
 
 function getWhatsAppStatus() {
     return { status: connectionStatus, qr: latestQR };
 }
 
 async function startWhatsAppListener() {
+    if (isStarting) return;
+    isStarting = true;
+
     try {
+        // Purana MongoDB metaMessageId unique index hatayein taaki E11000 error kabhi na aaye
+        try {
+            await Lead.collection.dropIndex("metaMessageId_1");
+            console.log("🧹 Purana metaMessageId_1 index MongoDB se hata diya gaya!");
+        } catch (idxErr) {
+            // Agar index pehle hi hat chuka hai toh ignore karein
+        }
+
+        if (activeSock) {
+            try {
+                activeSock.ev.removeAllListeners();
+                activeSock.end();
+            } catch (e) {}
+            activeSock = null;
+        }
+
         const { state, saveCreds } = await useMongoDBAuthState();
 
         const sock = makeWASocket({
@@ -90,6 +109,8 @@ async function startWhatsAppListener() {
             syncFullHistory: false,
             markOnlineOnConnect: false
         });
+
+        activeSock = sock;
 
         sock.ev.on("creds.update", saveCreds);
 
@@ -114,7 +135,7 @@ async function startWhatsAppListener() {
                 }
 
                 if (shouldReconnect) {
-                    setTimeout(startWhatsAppListener, 3000);
+                    setTimeout(startWhatsAppListener, 5000);
                 }
             } else if (connection === "open") {
                 latestQR = null;
@@ -129,7 +150,6 @@ async function startWhatsAppListener() {
                 const jid = msg.key.remoteJid || "";
                 if (jid.endsWith("@g.us") || jid === "status@broadcast") continue;
 
-                // Debug log: Render Logs mein exact incoming data dikhega
                 console.log("📩 Incoming WA Message:", JSON.stringify({
                     type,
                     remoteJid: msg.key.remoteJid,
@@ -139,7 +159,6 @@ async function startWhatsAppListener() {
                     pushName: msg.pushName
                 }));
 
-                // Sabhi possible fields se asli 10-digit phone number nikalein
                 const candidates = [
                     msg.key.remoteJid,
                     msg.key.remoteJidAlt,
@@ -158,7 +177,6 @@ async function startWhatsAppListener() {
                     }
                 }
 
-                // Fallback agar @s.whatsapp.net kisi field mein na mile
                 if (!cleanPhone) {
                     const fallbackRaw = msg.key.remoteJidAlt || msg.key.senderPn || jid;
                     const fallbackDigits = fallbackRaw.split("@")[0].replace(/\D/g, "");
@@ -172,7 +190,6 @@ async function startWhatsAppListener() {
                     continue;
                 }
 
-                // First message text nikalein
                 const messageText =
                     msg.message.conversation ||
                     msg.message.extendedTextMessage?.text ||
@@ -181,7 +198,6 @@ async function startWhatsAppListener() {
                     "New WhatsApp Inquiry";
 
                 try {
-                    // Duplicate check
                     const existingLead = await Lead.findOne({
                         phone: { $regex: `${cleanPhone}$` }
                     });
@@ -191,11 +207,11 @@ async function startWhatsAppListener() {
                         continue;
                     }
 
-                    // Keval 10-digit number aur firstMessage save karein
                     const newLead = await Lead.create({
                         phone: cleanPhone,
                         customerName: msg.pushName || "",
                         firstMessage: messageText.trim(),
+                        metaMessageId: msg.key.id || `wa_${Date.now()}_${cleanPhone}`,
                         source: "WhatsApp",
                         workflowStatus: "Unassigned"
                     });
@@ -216,6 +232,8 @@ async function startWhatsAppListener() {
     } catch (err) {
         console.error("WhatsApp Listener Error:", err.message);
         setTimeout(startWhatsAppListener, 5000);
+    } finally {
+        isStarting = false;
     }
 }
 
