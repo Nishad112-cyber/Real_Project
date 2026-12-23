@@ -4,7 +4,7 @@ const cors = require("cors");
 const authRoutes = require("./routes/authRoutes");
 const leadRoutes = require("./routes/leadRoutes");
 const adminRoutes = require("./routes/adminRoutes");
-const whatsappRoutes = require("./routes/whatsappRoutes");
+
 const { getWhatsAppStatus, QRCode } = require("./whatsappListener");
 
 const app = express();
@@ -46,6 +46,6 @@ app.get("/api/whatsapp/qr", async (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/leads", leadRoutes);
 app.use("/api/admin", adminRoutes);
-app.use("/api/whatsapp/webhook", whatsappRoutes);
+
 
 module.exports = app;
