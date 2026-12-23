@@ -10,7 +10,7 @@ import AddLead from "./pages/AddLead";
 
 function App() {
     return (
-        <BrowserRouter>
+       <HashRouter>
             <Routes>
                 {/* Login */}
                 <Route path="/" element={<Login />} />
@@ -42,7 +42,7 @@ function App() {
                     element={<WorkerDashboard />}
                 />
             </Routes>
-        </BrowserRouter>
+        </HashRouter>
     );
 }
 
