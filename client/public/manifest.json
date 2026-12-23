@@ -1,21 +1,13 @@
 {
-  "id": "/",
   "short_name": "myProject CRM",
-  "name": "myProject Lead CRM",
+  "name": "myProject CRM",
   "icons": [
     {
-      "src": "https://flaticon.com",
-      "type": "image/png",
-      "sizes": "192x192"
-    },
-    {
-      "src": "https://flaticon.com",
+      "src": "/icon.png",
       "type": "image/png",
       "sizes": "512x512"
     }
   ],
-  "start_url": "./#/",
-  "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#2563eb"
+  "start_url": "/",
+  "display": "standalone"
 }
