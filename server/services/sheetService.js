@@ -55,6 +55,25 @@ const syncLeadToSheet = async (lead) => {
     });
 };
 
+// Short Date Formatter: "23 Dec 26" (IST)
+const formatShortSheetDate = (dateInput) => {
+    const d = dateInput ? new Date(dateInput) : new Date();
+    if (Number.isNaN(d.getTime())) return "";
+
+    const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
+        month: "short",
+        year: "2-digit"
+    }).formatToParts(d);
+
+    const day = parts.find((p) => p.type === "day")?.value || "";
+    const month = parts.find((p) => p.type === "month")?.value || "";
+    const year = parts.find((p) => p.type === "year")?.value || "";
+
+    return `${day} ${month} ${year}`.trim();
+};
+
 // Only Admin-approved leads -> Final Tab
 const syncApprovedLeadToSheet = async (lead) => {
     const spreadsheetId = process.env.FINAL_SHEET_ID;
@@ -75,33 +94,39 @@ const syncApprovedLeadToSheet = async (lead) => {
 
     const address = lead.workerSubmission?.address || {};
 
-    const completeAddress = [
-        address.village,
-        address.postOffice,
-        address.district,
-        address.state,
-        address.pinCode,
-        address.landmark
-    ].filter(Boolean).join(", ");
+    // Exact Photo Sequence: Add., Village, Post, Near Landmark, District, State, Pincode
+    const addressParts = [
+        "Add.",
+        address.village ? address.village.trim() : "",
+        address.postOffice ? `Post ${address.postOffice.trim()}` : "",
+        address.landmark ? `Near ${address.landmark.trim()}` : "",
+        address.district ? address.district.trim() : "",
+        address.state ? address.state.trim() : "",
+        address.pinCode ? address.pinCode.trim() : ""
+    ].filter(Boolean);
+
+    const completeAddress = addressParts.join(", ");
 
     const row = [
         lead.customerName || "",
         lead.phone || "",
         lead.workerSubmission?.price ?? "",
         completeAddress,
-        formatSheetDate(lead.approvedAt)
+        formatShortSheetDate(lead.approvedAt || new Date())
     ];
 
     await sheets.spreadsheets.values.append({
         spreadsheetId,
         range: "'Final'!A:E",
-        valueInputOption: "USER_ENTERED",
+        valueInputOption: "RAW",
+
         insertDataOption: "INSERT_ROWS",
         requestBody: {
             values: [row]
         }
     });
 };
+
 
 module.exports = {
     syncLeadToSheet,
