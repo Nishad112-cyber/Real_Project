@@ -1,5 +1,4 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../api/axios";
 
@@ -10,6 +9,26 @@ function Login() {
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
+
+    // Agar user pehle se logged-in hai toh Back button par bhi login page na dikhe
+    useEffect(() => {
+        const token = localStorage.getItem("token");
+        const savedUser = localStorage.getItem("user");
+
+        if (token && savedUser) {
+            try {
+                const parsedUser = JSON.parse(savedUser);
+                if (parsedUser?.role === "admin") {
+                    navigate("/admin/dashboard", { replace: true });
+                } else if (parsedUser?.role === "worker") {
+                    navigate("/worker/dashboard", { replace: true });
+                }
+            } catch (e) {
+                localStorage.removeItem("token");
+                localStorage.removeItem("user");
+            }
+        }
+    }, [navigate]);
 
     const handleLogin = async (e) => {
         e.preventDefault();
@@ -28,9 +47,9 @@ function Login() {
             localStorage.setItem("user", JSON.stringify(user));
 
             if (user.role === "admin") {
-                navigate("/admin/dashboard");
+                navigate("/admin/dashboard", { replace: true });
             } else {
-                navigate("/worker/dashboard");
+                navigate("/worker/dashboard", { replace: true });
             }
 
         } catch (error) {
