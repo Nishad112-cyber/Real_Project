@@ -18,6 +18,13 @@ const waAuthSchema = new mongoose.Schema({
 });
 const WAAuth = mongoose.models.WAAuth || mongoose.model("WAAuth", waAuthSchema);
 
+// Phone/WhatsApp ke Saved Contacts store karne ke liye (taaki inke messages CRM mein na jayein)
+const savedContactSchema = new mongoose.Schema({
+    phone: { type: String, unique: true },
+    name: String
+});
+const SavedContact = mongoose.models.SavedContact || mongoose.model("SavedContact", savedContactSchema);
+
 async function useMongoDBAuthState() {
     const writeData = async (data, id) => {
         const serialized = JSON.stringify(data, BufferJSON.replacer);
@@ -84,13 +91,9 @@ async function startWhatsAppListener() {
     isStarting = true;
 
     try {
-        // Purana MongoDB metaMessageId unique index hatayein taaki E11000 error kabhi na aaye
         try {
             await Lead.collection.dropIndex("metaMessageId_1");
-            console.log("🧹 Purana metaMessageId_1 index MongoDB se hata diya gaya!");
-        } catch (idxErr) {
-            // Agar index pehle hi hat chuka hai toh ignore karein
-        }
+        } catch (idxErr) {}
 
         if (activeSock) {
             try {
@@ -113,6 +116,39 @@ async function startWhatsAppListener() {
         activeSock = sock;
 
         sock.ev.on("creds.update", saveCreds);
+
+        // Phone ke saved contacts ko sync karke ignore list mein daalein
+        const savePhoneContacts = async (contacts) => {
+            try {
+                const ops = [];
+                for (const c of contacts) {
+                    const raw = c.id || c.jid || "";
+                    if (!raw.includes("@s.whatsapp.net")) continue;
+                    // Sirf wahi contacts jinka naam phonebook mein save hai (c.name)
+                    if (!c.name) continue;
+                    const digits = raw.split("@")[0].replace(/\D/g, "");
+                    if (digits.length >= 10) {
+                        const clean10 = digits.slice(-10);
+                        ops.push({
+                            updateOne: {
+                                filter: { phone: clean10 },
+                                update: { $set: { phone: clean10, name: c.name } },
+                                upsert: true
+                            }
+                        });
+                    }
+                }
+                if (ops.length > 0) {
+                    await SavedContact.bulkWrite(ops);
+                    console.log(`📒 ${ops.length} Saved Contacts sync ho gaye (inke messages skip honge).`);
+                }
+            } catch (err) {
+                console.error("Contact sync error:", err.message);
+            }
+        };
+
+        sock.ev.on("contacts.upsert", savePhoneContacts);
+        sock.ev.on("contacts.update", savePhoneContacts);
 
         sock.ev.on("connection.update", async (update) => {
             const { connection, lastDisconnect, qr } = update;
@@ -144,20 +180,11 @@ async function startWhatsAppListener() {
             }
         });
 
-        sock.ev.on("messages.upsert", async ({ messages, type }) => {
+        sock.ev.on("messages.upsert", async ({ messages }) => {
             for (const msg of messages) {
                 if (!msg.message || msg.key.fromMe) continue;
                 const jid = msg.key.remoteJid || "";
                 if (jid.endsWith("@g.us") || jid === "status@broadcast") continue;
-
-                console.log("📩 Incoming WA Message:", JSON.stringify({
-                    type,
-                    remoteJid: msg.key.remoteJid,
-                    remoteJidAlt: msg.key.remoteJidAlt,
-                    senderPn: msg.key.senderPn,
-                    participant: msg.key.participant,
-                    pushName: msg.pushName
-                }));
 
                 const candidates = [
                     msg.key.remoteJid,
@@ -185,10 +212,7 @@ async function startWhatsAppListener() {
                     }
                 }
 
-                if (!cleanPhone) {
-                    console.log("⚠️ Phone number extract nahi ho paya:", msg.key);
-                    continue;
-                }
+                if (!cleanPhone) continue;
 
                 const messageText =
                     msg.message.conversation ||
@@ -198,15 +222,24 @@ async function startWhatsAppListener() {
                     "New WhatsApp Inquiry";
 
                 try {
+                    // 1. Check karein ki kya yeh number phone ke Saved Contacts mein hai?
+                    const isSavedContact = await SavedContact.findOne({ phone: cleanPhone });
+                    if (isSavedContact) {
+                        console.log(`📵 Saved contact skip kiya (${isSavedContact.name}):`, cleanPhone);
+                        continue;
+                    }
+
+                    // 2. Check karein ki kya yeh number pehle se CRM Leads mein hai?
                     const existingLead = await Lead.findOne({
                         phone: { $regex: `${cleanPhone}$` }
                     });
 
                     if (existingLead) {
-                        console.log("⏭️ Purana number skip kiya:", cleanPhone);
+                        console.log("⏭️ Purana CRM lead skip kiya:", cleanPhone);
                         continue;
                     }
 
+                    // 3. Sirf bilkul naye (unsaved) number ko CRM mein save karein
                     const newLead = await Lead.create({
                         phone: cleanPhone,
                         customerName: msg.pushName || "",
@@ -216,7 +249,7 @@ async function startWhatsAppListener() {
                         workflowStatus: "Unassigned"
                     });
 
-                    console.log("🎉 NAYI LEAD CRM MEIN SAVE HO GAYI:", cleanPhone, "| First Message:", messageText.trim());
+                    console.log("🎉 NAYI UNSAVED LEAD SAVE HO GAYI:", cleanPhone, "| First Message:", messageText.trim());
 
                     try {
                         await syncLeadToSheet(newLead);
