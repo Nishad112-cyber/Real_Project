@@ -123,21 +123,54 @@ async function startWhatsAppListener() {
             }
         });
 
-        sock.ev.on("messages.upsert", async ({ messages }) => {
+        sock.ev.on("messages.upsert", async ({ messages, type }) => {
             for (const msg of messages) {
                 if (!msg.message || msg.key.fromMe) continue;
                 const jid = msg.key.remoteJid || "";
                 if (jid.endsWith("@g.us") || jid === "status@broadcast") continue;
 
-                const rawId = jid.endsWith("@s.whatsapp.net")
-                    ? jid
-                    : (msg.key.remoteJidAlt || msg.key.senderPn || jid);
+                // Debug log: Render Logs mein exact incoming data dikhega
+                console.log("📩 Incoming WA Message:", JSON.stringify({
+                    type,
+                    remoteJid: msg.key.remoteJid,
+                    remoteJidAlt: msg.key.remoteJidAlt,
+                    senderPn: msg.key.senderPn,
+                    participant: msg.key.participant,
+                    pushName: msg.pushName
+                }));
 
-                const digitsOnly = rawId.split("@")[0].replace(/\D/g, "");
-                if (digitsOnly.length < 10 || digitsOnly.length > 15) continue;
+                // Sabhi possible fields se asli 10-digit phone number nikalein
+                const candidates = [
+                    msg.key.remoteJid,
+                    msg.key.remoteJidAlt,
+                    msg.key.senderPn,
+                    msg.key.participant
+                ].filter(Boolean);
 
-                // Keval 10-digit mobile number nikalein (bina +91 ke)
-                const cleanPhone = digitsOnly.slice(-10);
+                let cleanPhone = "";
+                for (const item of candidates) {
+                    if (item.includes("@s.whatsapp.net")) {
+                        const digits = item.split("@")[0].replace(/\D/g, "");
+                        if (digits.length >= 10 && digits.length <= 15) {
+                            cleanPhone = digits.slice(-10);
+                            break;
+                        }
+                    }
+                }
+
+                // Fallback agar @s.whatsapp.net kisi field mein na mile
+                if (!cleanPhone) {
+                    const fallbackRaw = msg.key.remoteJidAlt || msg.key.senderPn || jid;
+                    const fallbackDigits = fallbackRaw.split("@")[0].replace(/\D/g, "");
+                    if (fallbackDigits.length >= 10 && fallbackDigits.length <= 15) {
+                        cleanPhone = fallbackDigits.slice(-10);
+                    }
+                }
+
+                if (!cleanPhone) {
+                    console.log("⚠️ Phone number extract nahi ho paya:", msg.key);
+                    continue;
+                }
 
                 // First message text nikalein
                 const messageText =
@@ -148,7 +181,7 @@ async function startWhatsAppListener() {
                     "New WhatsApp Inquiry";
 
                 try {
-                    // Duplicate check (chahe purana number +91 ke saath save ho ya bina +91 ke)
+                    // Duplicate check
                     const existingLead = await Lead.findOne({
                         phone: { $regex: `${cleanPhone}$` }
                     });
