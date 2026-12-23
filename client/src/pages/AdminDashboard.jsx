@@ -11,9 +11,9 @@ function AdminDashboard() {
     const [loading, setLoading] = useState(true);
     const [period, setPeriod] = useState("all");
 
-    useEffect(() => {
-        const fetchDashboard = async () => {
-            setLoading(true);
+        useEffect(() => {
+        const fetchDashboard = async (isInitial = false) => {
+            if (isInitial) setLoading(true);
 
             try {
                 const response = await API.get(
@@ -21,19 +21,30 @@ function AdminDashboard() {
                 );
 
                 setDashboard(response.data.dashboard);
-                setError("");
+                if (isInitial) setError("");
             } catch (error) {
-                setError(
-                    error.response?.data?.message ||
-                    "Unable to load dashboard"
-                );
+                if (isInitial) {
+                    setError(
+                        error.response?.data?.message ||
+                        "Unable to load dashboard"
+                    );
+                }
             } finally {
-                setLoading(false);
+                if (isInitial) setLoading(false);
             }
         };
 
-        fetchDashboard();
+        // Pehli baar turant load karein
+        fetchDashboard(true);
+
+        // Har 8 second mein silent auto-update
+        const interval = setInterval(() => {
+            fetchDashboard(false);
+        }, 8000);
+
+        return () => clearInterval(interval);
     }, [period]);
+
 
     const handleLogout = () => {
         localStorage.removeItem("token");
