@@ -10,15 +10,17 @@ function Login() {
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
 
-    // Agar user pehle se logged-in hai toh Back button par bhi login page na dikhe
-    useEffect(() => {
+        useEffect(() => {
         const token = localStorage.getItem("token");
         const savedUser = localStorage.getItem("user");
 
         if (token && savedUser) {
             try {
                 const parsedUser = JSON.parse(savedUser);
-                if (parsedUser?.role === "admin") {
+                const lastRoute = localStorage.getItem("lastVisitedRoute");
+                if (lastRoute && lastRoute !== "/") {
+                    navigate(lastRoute, { replace: true });
+                } else if (parsedUser?.role === "admin") {
                     navigate("/admin/dashboard", { replace: true });
                 } else if (parsedUser?.role === "worker") {
                     navigate("/worker/dashboard", { replace: true });
@@ -29,6 +31,7 @@ function Login() {
             }
         }
     }, [navigate]);
+
 
     const handleLogin = async (e) => {
         e.preventDefault();

@@ -8,6 +8,41 @@ import AdminLeads from "./pages/AdminLeads";
 import AdminFinalLeads from "./pages/AdminFinalLeads";
 import AddLead from "./pages/AddLead";
 
+
+function RouteMemory() {
+    const location = useLocation();
+    const navigate = useNavigate();
+
+    useEffect(() => {
+        const token = localStorage.getItem("token");
+        const rawUser = localStorage.getItem("user");
+
+        if (!token || !rawUser) return;
+
+        let user = null;
+        try {
+            user = JSON.parse(rawUser);
+        } catch (e) {
+            return;
+        }
+
+        const defaultPage = user.role === "admin" ? "/admin/dashboard" : "/worker/dashboard";
+
+        // Jab website dubara khule ("/") toh seedha last open page par le jaye
+        if (location.pathname === "/") {
+            const savedRoute = localStorage.getItem("lastVisitedRoute");
+            navigate(savedRoute && savedRoute !== "/" ? savedRoute : defaultPage, { replace: true });
+            return;
+        }
+
+        // Har page change ko yaad rakhe (bina Back button lock kiye)
+        localStorage.setItem("lastVisitedRoute", location.pathname);
+    }, [location.pathname, navigate]);
+
+    return null;
+}
+
+
 function App() {
     return (
        <HashRouter>
