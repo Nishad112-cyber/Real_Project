@@ -73,14 +73,14 @@ const leadSchema = new mongoose.Schema(
         responseStatuses: [{
             type: String,
             enum: [
-                "Call Back Later",
-                "Incoming Call Off",
-                "Phone Switched Off",
-                "Number Not Reachable",
-                "Customer Not Responding",
-                "Wrong Number",
-                "Customer Interested",
-                "Customer Not Interested"
+                "Bussy",
+           "Call Back ",
+          "Incoming  Off",
+          " Switched Off",
+          " Not Reachable",
+           "Call Not Responding",
+         " Interested",
+         " Not Interested"
             ]
         }],
 
