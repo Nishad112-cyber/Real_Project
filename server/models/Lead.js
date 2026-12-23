@@ -79,6 +79,7 @@ const leadSchema = new mongoose.Schema(
           " Switched Off",
           " Not Reachable",
            "Call Not Responding",
+            "Wrong Number",
          " Interested",
          " Not Interested"
             ]
