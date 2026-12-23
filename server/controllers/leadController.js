@@ -209,13 +209,10 @@ const updateLead = async (req, res) => {
 
         await lead.save();
 
-        const updatedLead = await Lead.findById(lead._id)
-            .populate("assignedTo", "name email");
-
         res.status(200).json({
             success: true,
             message: "Lead updated successfully",
-            lead: updatedLead
+            lead
         });
 
     } catch (error) {
@@ -224,6 +221,7 @@ const updateLead = async (req, res) => {
         });
     }
 };
+
 
 
 

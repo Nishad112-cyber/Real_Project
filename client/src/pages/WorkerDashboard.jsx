@@ -146,19 +146,19 @@ function WorkerDashboard() {
         }
     };
 
-    useEffect(() => {
-    // Dashboard खुलते ही पहली बार Leads लोड होंगी
-    fetchLeads();
-
-    // हर 10 सेकंड में नई Leads check होंगी
-    const interval = setInterval(() => {
+      useEffect(() => {
         fetchLeads();
-    }, 1000);
 
-    // Component बंद होने पर interval बंद होगा
-    return () => clearInterval(interval);
+        // Har 8 second mein background me nayi leads check hongi (bina server jam kiye)
+        const interval = setInterval(() => {
+            if (!savingId && !submittingId) {
+                fetchLeads();
+            }
+        }, 8000);
 
-}, []);
+        return () => clearInterval(interval);
+    }, [savingId, submittingId]);
+
 
     useEffect(() => {
         fetchPerformance();
