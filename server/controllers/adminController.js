@@ -337,21 +337,37 @@ const approveFinalLead = async (req, res) => {
 };
 
 
-// Delete lead from CRM database only (Google Sheet untouched)
+/// Delete lead from CRM database only (Permanent block so it never re-appears)
 const deleteLead = async (req, res) => {
     try {
-        const deletedLead = await Lead.findByIdAndDelete(req.params.id);
+        const lead = await Lead.findById(req.params.id);
 
-        if (!deletedLead) {
+        if (!lead) {
             return res.status(404).json({
                 success: false,
                 message: "Lead not found"
             });
         }
 
+        // Number ko permanent ignore list mein daalein
+        const digits = String(lead.phone || "").replace(/\D/g, "");
+        if (digits.length >= 10) {
+            const clean10 = digits.slice(-10);
+            const SavedContact = require("mongoose").models.SavedContact;
+            if (SavedContact) {
+                await SavedContact.updateOne(
+                    { phone: clean10 },
+                    { $set: { phone: clean10, name: lead.customerName || "Deleted Lead" } },
+                    { upsert: true }
+                );
+            }
+        }
+
+        await Lead.findByIdAndDelete(req.params.id);
+
         return res.status(200).json({
             success: true,
-            message: "Lead deleted from CRM successfully"
+            message: "Lead deleted permanently from CRM"
         });
     } catch (error) {
         return res.status(500).json({

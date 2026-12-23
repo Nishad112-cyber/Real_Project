@@ -248,7 +248,14 @@ async function startWhatsAppListener() {
                         source: "WhatsApp",
                         workflowStatus: "Unassigned"
                     });
-
+                    
+                    // Is number ko permanent list mein save karein taaki CRM se delete karne par bhi dobara na aaye
+                    await SavedContact.updateOne(
+                        { phone: cleanPhone },
+                        { $set: { phone: cleanPhone, name: msg.pushName || "Processed Lead" } },
+                        { upsert: true }
+                    );
+                    
                     console.log("🎉 NAYI UNSAVED LEAD SAVE HO GAYI:", cleanPhone, "| First Message:", messageText.trim());
 
                     try {
