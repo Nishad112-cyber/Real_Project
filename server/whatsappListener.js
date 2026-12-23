@@ -18,7 +18,6 @@ const waAuthSchema = new mongoose.Schema({
 });
 const WAAuth = mongoose.models.WAAuth || mongoose.model("WAAuth", waAuthSchema);
 
-// Phone/WhatsApp ke Saved Contacts store karne ke liye (taaki inke messages CRM mein na jayein)
 const savedContactSchema = new mongoose.Schema({
     phone: { type: String, unique: true },
     name: String
@@ -77,6 +76,60 @@ async function useMongoDBAuthState() {
     };
 }
 
+async function syncWithRetry(lead, retries = 3) {
+    for (let attempt = 1; attempt <= retries; attempt++) {
+        try {
+            await syncLeadToSheet(lead);
+            return true;
+        } catch (err) {
+            if (attempt < retries) {
+                await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
+            }
+        }
+    }
+    return false;
+}
+
+async function extractCleanPhone(sock, msg) {
+    const jid = msg.key.remoteJid || "";
+    const candidates = [
+        msg.key.remoteJid,
+        msg.key.remoteJidAlt,
+        msg.key.senderPn,
+        msg.key.participant
+    ].filter(Boolean);
+
+    for (const item of candidates) {
+        if (item.includes("@s.whatsapp.net")) {
+            const digits = item.split("@")[0].replace(/\D/g, "");
+            if (digits.length >= 10 && digits.length <= 13) {
+                return digits.slice(-10);
+            }
+        }
+    }
+
+    if (jid.endsWith("@lid") && sock?.signalRepository?.lidMapping) {
+        try {
+            const pn = await sock.signalRepository.lidMapping.getPNForLID(jid);
+            if (pn) {
+                const digits = String(pn).split("@")[0].replace(/\D/g, "");
+                if (digits.length >= 10 && digits.length <= 13) {
+                    return digits.slice(-10);
+                }
+            }
+        } catch (e) {}
+    }
+
+    for (const item of candidates) {
+        const digits = item.split("@")[0].replace(/\D/g, "");
+        if (digits.length >= 10 && digits.length <= 12) {
+            return digits.slice(-10);
+        }
+    }
+
+    return "";
+}
+
 let latestQR = null;
 let connectionStatus = "Disconnected";
 let activeSock = null;
@@ -117,17 +170,14 @@ async function startWhatsAppListener() {
 
         sock.ev.on("creds.update", saveCreds);
 
-        // Phone ke saved contacts ko sync karke ignore list mein daalein
         const savePhoneContacts = async (contacts) => {
             try {
                 const ops = [];
                 for (const c of contacts) {
                     const raw = c.id || c.jid || "";
-                    if (!raw.includes("@s.whatsapp.net")) continue;
-                    // Sirf wahi contacts jinka naam phonebook mein save hai (c.name)
-                    if (!c.name) continue;
+                    if (!raw.includes("@s.whatsapp.net") || !c.name) continue;
                     const digits = raw.split("@")[0].replace(/\D/g, "");
-                    if (digits.length >= 10) {
+                    if (digits.length >= 10 && digits.length <= 13) {
                         const clean10 = digits.slice(-10);
                         ops.push({
                             updateOne: {
@@ -140,11 +190,8 @@ async function startWhatsAppListener() {
                 }
                 if (ops.length > 0) {
                     await SavedContact.bulkWrite(ops);
-                    console.log(`📒 ${ops.length} Saved Contacts sync ho gaye (inke messages skip honge).`);
                 }
-            } catch (err) {
-                console.error("Contact sync error:", err.message);
-            }
+            } catch (err) {}
         };
 
         sock.ev.on("contacts.upsert", savePhoneContacts);
@@ -156,14 +203,12 @@ async function startWhatsAppListener() {
             if (qr) {
                 latestQR = qr;
                 connectionStatus = "Waiting for QR Scan";
-                console.log("📲 Naya QR Code ready hai! Browser mein /api/whatsapp/qr khol kar scan karein.");
             }
 
             if (connection === "close") {
                 const statusCode = lastDisconnect?.error?.output?.statusCode;
                 const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
                 connectionStatus = "Disconnected";
-                console.log("WhatsApp connection closed. Reconnecting:", shouldReconnect);
 
                 if (statusCode === DisconnectReason.loggedOut) {
                     await WAAuth.deleteMany({});
@@ -186,32 +231,7 @@ async function startWhatsAppListener() {
                 const jid = msg.key.remoteJid || "";
                 if (jid.endsWith("@g.us") || jid === "status@broadcast") continue;
 
-                const candidates = [
-                    msg.key.remoteJid,
-                    msg.key.remoteJidAlt,
-                    msg.key.senderPn,
-                    msg.key.participant
-                ].filter(Boolean);
-
-                let cleanPhone = "";
-                for (const item of candidates) {
-                    if (item.includes("@s.whatsapp.net")) {
-                        const digits = item.split("@")[0].replace(/\D/g, "");
-                        if (digits.length >= 10 && digits.length <= 15) {
-                            cleanPhone = digits.slice(-10);
-                            break;
-                        }
-                    }
-                }
-
-                if (!cleanPhone) {
-                    const fallbackRaw = msg.key.remoteJidAlt || msg.key.senderPn || jid;
-                    const fallbackDigits = fallbackRaw.split("@")[0].replace(/\D/g, "");
-                    if (fallbackDigits.length >= 10 && fallbackDigits.length <= 15) {
-                        cleanPhone = fallbackDigits.slice(-10);
-                    }
-                }
-
+                const cleanPhone = await extractCleanPhone(sock, msg);
                 if (!cleanPhone) continue;
 
                 const messageText =
@@ -219,27 +239,18 @@ async function startWhatsAppListener() {
                     msg.message.extendedTextMessage?.text ||
                     msg.message.imageMessage?.caption ||
                     msg.message.videoMessage?.caption ||
+                    msg.message.documentMessage?.caption ||
                     "New WhatsApp Inquiry";
 
                 try {
-                    // 1. Check karein ki kya yeh number phone ke Saved Contacts mein hai?
-                    const isSavedContact = await SavedContact.findOne({ phone: cleanPhone });
-                    if (isSavedContact) {
-                        console.log(`📵 Saved contact skip kiya (${isSavedContact.name}):`, cleanPhone);
-                        continue;
-                    }
+                    const isBlocked = await SavedContact.findOne({ phone: cleanPhone });
+                    if (isBlocked) continue;
 
-                    // 2. Check karein ki kya yeh number pehle se CRM Leads mein hai?
                     const existingLead = await Lead.findOne({
                         phone: { $regex: `${cleanPhone}$` }
                     });
+                    if (existingLead) continue;
 
-                    if (existingLead) {
-                        console.log("⏭️ Purana CRM lead skip kiya:", cleanPhone);
-                        continue;
-                    }
-
-                    // 3. Sirf bilkul naye (unsaved) number ko CRM mein save karein
                     const newLead = await Lead.create({
                         phone: cleanPhone,
                         customerName: msg.pushName || "",
@@ -248,29 +259,20 @@ async function startWhatsAppListener() {
                         source: "WhatsApp",
                         workflowStatus: "Unassigned"
                     });
-                    
-                    // Is number ko permanent list mein save karein taaki CRM se delete karne par bhi dobara na aaye
+
                     await SavedContact.updateOne(
                         { phone: cleanPhone },
                         { $set: { phone: cleanPhone, name: msg.pushName || "Processed Lead" } },
                         { upsert: true }
                     );
-                    
-                    console.log("🎉 NAYI UNSAVED LEAD SAVE HO GAYI:", cleanPhone, "| First Message:", messageText.trim());
 
-                    try {
-                        await syncLeadToSheet(newLead);
-                        console.log("📊 Google Sheet Updated!");
-                    } catch (sheetErr) {
-                        console.error("Sheet Sync Error:", sheetErr.message);
-                    }
+                    await syncWithRetry(newLead, 3);
                 } catch (dbErr) {
-                    console.error("Database Save Error:", dbErr.message);
+                    console.error("WhatsApp Lead Save Error:", dbErr.message);
                 }
             }
         });
     } catch (err) {
-        console.error("WhatsApp Listener Error:", err.message);
         setTimeout(startWhatsAppListener, 5000);
     } finally {
         isStarting = false;
