@@ -45,9 +45,10 @@ function getStatusClass(status) {
 function getWhatsAppUrl(phone) {
     const digits = String(phone || "").replace(/\D/g, "");
     if (!digits) return "#";
-    const withCountryCode = digits.length === 10 ? `91${digits}` : digits;
-    return `https://wa.me{withCountryCode}`;
+    const withCountryCode = digits.length === 10 ? "91" + digits : digits;
+    return "https://wa.me" + withCountryCode;
 }
+
 
 function WorkerDashboard() {
     const navigate = useNavigate();
