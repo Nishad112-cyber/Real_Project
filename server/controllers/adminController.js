@@ -1,3 +1,4 @@
+const bcrypt = require("bcryptjs");
 const { assignLeadToWorker } = require("../services/assignmentService");
 const User = require("../models/User");
 const Lead = require("../models/Lead");
@@ -5,9 +6,8 @@ const Lead = require("../models/Lead");
 const {
     syncApprovedLeadToSheet
 } = require("../services/sheetService");
+
 // Admin Dashboard Statistics
-
-
 const getDashboardStats = async (req, res) => {
     try {
         const totalLeads = await Lead.countDocuments();
@@ -77,7 +77,7 @@ const getDashboardStats = async (req, res) => {
 
         const workers = await User.find({
             role: "worker"
-        }).select("name email");
+        }).select("name email isBlocked");
 
         const workerStats = await Promise.all(
             workers.map(async (worker) => {
@@ -108,6 +108,7 @@ const getDashboardStats = async (req, res) => {
                     workerId: worker._id,
                     name: worker.name,
                     email: worker.email,
+                    isBlocked: Boolean(worker.isBlocked),
                     totalLeads: total,
                     finalLeads: final,
                     pendingLeads: pending,
@@ -135,8 +136,6 @@ const getDashboardStats = async (req, res) => {
         });
     }
 };
-
-
 
 const getAllLeads = async (req, res) => {
     try {
@@ -183,7 +182,7 @@ const getFinalSubmissions = async (req, res) => {
 
 const assignLeadManually = async (req, res) => {
     try {
-        const { workerId ,adminNotes = "" } = req.body;
+        const { workerId, adminNotes = "" } = req.body;
         const { id } = req.params;
 
         if (!workerId) {
@@ -193,10 +192,10 @@ const assignLeadManually = async (req, res) => {
         }
 
         const assignedLead = await assignLeadToWorker(
-    id,
-    workerId,
-    adminNotes
-);
+            id,
+            workerId,
+            adminNotes
+        );
 
         const leadWithWorker = await Lead.findById(
             assignedLead._id
@@ -215,9 +214,6 @@ const assignLeadManually = async (req, res) => {
         });
     }
 };
-
-
-
 
 const approveFinalLead = async (req, res) => {
     try {
@@ -336,8 +332,7 @@ const approveFinalLead = async (req, res) => {
     }
 };
 
-
-/// Delete lead from CRM database only (Permanent block so it never re-appears)
+// Delete lead from CRM database only (Permanent block so it never re-appears)
 const deleteLead = async (req, res) => {
     try {
         const lead = await Lead.findById(req.params.id);
@@ -349,7 +344,6 @@ const deleteLead = async (req, res) => {
             });
         }
 
-        // Number ko permanent ignore list mein daalein
         const digits = String(lead.phone || "").replace(/\D/g, "");
         if (digits.length >= 10) {
             const clean10 = digits.slice(-10);
@@ -377,11 +371,87 @@ const deleteLead = async (req, res) => {
     }
 };
 
+// Admin creates a new worker directly
+const createWorker = async (req, res) => {
+    try {
+        const { name, email, password } = req.body;
+
+        if (!name || !email || !password) {
+            return res.status(400).json({
+                success: false,
+                message: "Name, email and password are required"
+            });
+        }
+
+        const cleanEmail = email.trim().toLowerCase();
+
+        const existingUser = await User.findOne({ email: cleanEmail });
+        if (existingUser) {
+            return res.status(400).json({
+                success: false,
+                message: "A user with this email already exists"
+            });
+        }
+
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        const newWorker = await User.create({
+            name: name.trim(),
+            email: cleanEmail,
+            password: hashedPassword,
+            role: "worker",
+            isBlocked: false
+        });
+
+        return res.status(201).json({
+            success: true,
+            message: `Worker ${newWorker.name} created successfully!`
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+// Admin blocks or unblocks a worker
+const toggleBlockWorker = async (req, res) => {
+    try {
+        const worker = await User.findOne({ _id: req.params.id, role: "worker" });
+
+        if (!worker) {
+            return res.status(404).json({
+                success: false,
+                message: "Worker not found"
+            });
+        }
+
+        worker.isBlocked = !worker.isBlocked;
+        await worker.save();
+
+        return res.status(200).json({
+            success: true,
+            message: worker.isBlocked
+                ? `${worker.name} has been blocked`
+                : `${worker.name} has been unblocked`,
+            isBlocked: worker.isBlocked
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
 module.exports = {
     getDashboardStats,
     getAllLeads,
     assignLeadManually,
     approveFinalLead,
     getFinalSubmissions,
-    deleteLead
+    deleteLead,
+    createWorker,
+    toggleBlockWorker
 };

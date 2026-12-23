@@ -1,13 +1,14 @@
-
 const express = require("express");
 
 const {
     getDashboardStats,
     getAllLeads,
     assignLeadManually,
-     approveFinalLead,
-     getFinalSubmissions,
-     deleteLead
+    approveFinalLead,
+    getFinalSubmissions,
+    deleteLead,
+    createWorker,
+    toggleBlockWorker
 } = require("../controllers/adminController");
 
 const { protect, adminOnly } = require("../middleware/authMiddleware");
@@ -18,7 +19,7 @@ router.get("/dashboard", protect, adminOnly, getDashboardStats);
 
 router.get("/leads", protect, adminOnly, getAllLeads);
 
- router.get(
+router.get(
     "/final-submissions",
     protect,
     adminOnly,
@@ -41,12 +42,16 @@ router.put(
     approveFinalLead
 );
 
-
+// Admin deletes a lead from CRM (Permanent skip)
 router.delete(
     "/leads/:id",
     protect,
     adminOnly,
     deleteLead
 );
+
+// Admin creates and blocks/unblocks workers
+router.post("/workers", protect, adminOnly, createWorker);
+router.put("/workers/:id/toggle-block", protect, adminOnly, toggleBlockWorker);
 
 module.exports = router;

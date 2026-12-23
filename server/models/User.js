@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 
 const userSchema = new mongoose.Schema(
@@ -23,6 +22,11 @@ const userSchema = new mongoose.Schema(
             type: String,
             enum: ["admin", "worker"],
             default: "worker"
+        },
+
+        isBlocked: {
+            type: Boolean,
+            default: false
         }
     },
     { timestamps: true }

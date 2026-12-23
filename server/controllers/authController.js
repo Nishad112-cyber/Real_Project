@@ -1,4 +1,3 @@
-
 const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
@@ -6,7 +5,7 @@ const jwt = require("jsonwebtoken");
 // Signup Controller
 const signup = async (req, res) => {
     try {
-       const { name, email, password } = req.body;
+        const { name, email, password } = req.body;
         const existingUser = await User.findOne({ email });
 
         if (existingUser) {
@@ -46,11 +45,18 @@ const login = async (req, res) => {
     try {
         const { email, password } = req.body;
 
-        const user = await User.findOne({ email });
+        const user = await User.findOne({ email: String(email || "").trim().toLowerCase() })
+            || await User.findOne({ email });
 
         if (!user) {
             return res.status(401).json({
                 message: "Invalid email or password"
+            });
+        }
+
+        if (user.isBlocked) {
+            return res.status(403).json({
+                message: "Your account has been blocked by Admin."
             });
         }
 
