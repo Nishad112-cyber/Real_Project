@@ -5,19 +5,20 @@ import { useNavigate } from "react-router-dom";
 import API from "../api/axios";
 
 const RESPONSE_OPTIONS = [
-    "Call Back Later",
-    "Incoming Call Off",
-    "Phone Switched Off",
-    "Number Not Reachable",
-    "Customer Not Responding",
+    "Bussy",
+    "Call Back ",
+    "Incoming  Off",
+    " Switched Off",
+    " Not Reachable",
+    "Call Not Responding",
     "Wrong Number",
-    "Customer Interested",
-    "Customer Not Interested"
+    " Interested",
+    " Not Interested"
 ];
 
 const INTEREST_RESPONSES = [
-    "Customer Interested",
-    "Customer Not Interested"
+    " Interested",
+    " Not Interested"
 ];
 
 const FILTER_OPTIONS = [
