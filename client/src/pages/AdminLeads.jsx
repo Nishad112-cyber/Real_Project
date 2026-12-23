@@ -276,6 +276,21 @@ const handleAdminFinalSubmit = async (lead) => {
     }
 };
 
+    const handleDeleteLead = async (lead) => {
+        if (!window.confirm(`Delete lead ${lead.phone} from CRM? (Google Sheet data safe rahega)`)) {
+            return;
+        }
+
+        try {
+            await API.delete(`/admin/leads/${lead._id}`);
+            setLeads((prev) => prev.filter((item) => item._id !== lead._id));
+            setSelectedLeadIds((prev) => prev.filter((id) => id !== lead._id));
+        } catch (err) {
+            alert(err.response?.data?.message || "Unable to delete lead.");
+        }
+    };
+
+
     const getStatusClass = (status) => {
         switch (status) {
             case "Unassigned": return "status-unassigned";
@@ -526,7 +541,7 @@ const handleAdminFinalSubmit = async (lead) => {
                         <div className="lead-cards">
                             {filteredLeads.map((lead) => (
                                 <article className="lead-card" key={lead._id}>
-                                    <div className="lead-card-top">
+                                                                        <div className="lead-card-top">
                                         <div className="lead-customer">
                                             {isUnassigned(lead) && (
                                                 <input
@@ -554,10 +569,22 @@ const handleAdminFinalSubmit = async (lead) => {
                                             </div>
                                         </div>
 
-                                        <span className={`lead-status ${getStatusClass(lead.workflowStatus)}`}>
-                                            {lead.workflowStatus}
-                                        </span>
+                                        <div className="lead-card-actions">
+                                            <span className={`lead-status ${getStatusClass(lead.workflowStatus)}`}>
+                                                {lead.workflowStatus}
+                                            </span>
+
+                                            <button
+                                                type="button"
+                                                className="lead-delete-btn"
+                                                onClick={() => handleDeleteLead(lead)}
+                                                title="Delete Lead"
+                                            >
+                                                Delete
+                                            </button>
+                                        </div>
                                     </div>
+
 
                                     <div className="lead-message-section">
                                         <p className="field-label">

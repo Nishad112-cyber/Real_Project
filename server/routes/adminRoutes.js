@@ -6,7 +6,8 @@ const {
     getAllLeads,
     assignLeadManually,
      approveFinalLead,
-     getFinalSubmissions
+     getFinalSubmissions,
+     deleteLead
 } = require("../controllers/adminController");
 
 const { protect, adminOnly } = require("../middleware/authMiddleware");
@@ -38,6 +39,14 @@ router.put(
     protect,
     adminOnly,
     approveFinalLead
+);
+
+
+router.delete(
+    "/leads/:id",
+    protect,
+    adminOnly,
+    deleteLead
 );
 
 module.exports = router;

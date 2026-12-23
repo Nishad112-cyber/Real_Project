@@ -337,12 +337,35 @@ const approveFinalLead = async (req, res) => {
 };
 
 
+// Delete lead from CRM database only (Google Sheet untouched)
+const deleteLead = async (req, res) => {
+    try {
+        const deletedLead = await Lead.findByIdAndDelete(req.params.id);
 
+        if (!deletedLead) {
+            return res.status(404).json({
+                success: false,
+                message: "Lead not found"
+            });
+        }
 
- module.exports = {
+        return res.status(200).json({
+            success: true,
+            message: "Lead deleted from CRM successfully"
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+module.exports = {
     getDashboardStats,
     getAllLeads,
     assignLeadManually,
     approveFinalLead,
-    getFinalSubmissions
+    getFinalSubmissions,
+    deleteLead
 };
