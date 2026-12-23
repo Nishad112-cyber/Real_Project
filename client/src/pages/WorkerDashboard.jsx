@@ -231,7 +231,7 @@ function WorkerDashboard() {
                 [lead._id]: {}
             }));
 
-            alert("Customer response saved successfully!");
+           
         } catch (err) {
             alert(
                 err.response?.data?.message ||
@@ -298,7 +298,7 @@ function WorkerDashboard() {
                 [lead._id]: {}
             }));
 
-            alert("Final details submitted to Admin for approval!");
+            
         } catch (err) {
             alert(
                 err.response?.data?.message ||
