@@ -5,6 +5,10 @@ const Lead = require("../models/Lead");
 
 const createManualLead = async (req, res) => {
     try {
+        try {
+            await Lead.collection.dropIndex("metaMessageId_1");
+        } catch (e) {}
+
         const { phone, firstMessage, customerName } = req.body;
 
         if (!phone || !/^\+?[0-9]{10,15}$/.test(phone)) {
@@ -13,20 +17,22 @@ const createManualLead = async (req, res) => {
             });
         }
 
+        const clean10 = String(phone).replace(/\D/g, "").slice(-10);
+
         const newLead = await Lead.create({
             customerName: customerName || "",
-            phone,
+            phone: clean10,
             firstMessage: firstMessage || "",
+            metaMessageId: `manual_${Date.now()}_${clean10}`,
             source: "Manual",
             workflowStatus: "Unassigned"
         });
 
-      try {
-    await syncLeadToSheet(newLead);
-} catch (sheetError) {
-    console.error("Google Sheet Sync Error:", sheetError.message);
-}
-
+        try {
+            await syncLeadToSheet(newLead);
+        } catch (sheetError) {
+            console.error("Google Sheet Sync Error:", sheetError.message);
+        }
 
         const leadWithWorker = await Lead.findById(newLead._id)
             .populate("assignedTo", "name email");
@@ -43,6 +49,7 @@ const createManualLead = async (req, res) => {
         });
     }
 };
+
 
 
 

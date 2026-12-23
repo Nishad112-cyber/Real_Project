@@ -13,12 +13,11 @@ const leadSchema = new mongoose.Schema(
             type: String,
             required: true
         },
-
-        metaMessageId: {
+metaMessageId: {
     type: String,
-    default: null,
-    unique: true,
-    sparse: true
+    default: ""
+
+
 },
 
         price: {
