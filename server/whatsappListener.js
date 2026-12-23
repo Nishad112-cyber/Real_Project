@@ -86,7 +86,9 @@ async function startWhatsAppListener() {
         const sock = makeWASocket({
             auth: state,
             logger: pino({ level: "silent" }),
-            printQRInTerminal: false
+            printQRInTerminal: false,
+            syncFullHistory: false,
+            markOnlineOnConnect: false
         });
 
         sock.ev.on("creds.update", saveCreds);
