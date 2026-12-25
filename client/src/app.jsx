@@ -1,4 +1,3 @@
-
 import { HashRouter, Routes, Route } from "react-router-dom";
 
 import Login from "./pages/Login";
@@ -7,41 +6,7 @@ import WorkerDashboard from "./pages/WorkerDashboard";
 import AdminLeads from "./pages/AdminLeads";
 import AdminFinalLeads from "./pages/AdminFinalLeads";
 import AddLead from "./pages/AddLead";
-
-
-function RouteMemory() {
-    const location = useLocation();
-    const navigate = useNavigate();
-
-    useEffect(() => {
-        const token = localStorage.getItem("token");
-        const rawUser = localStorage.getItem("user");
-
-        if (!token || !rawUser) return;
-
-        let user = null;
-        try {
-            user = JSON.parse(rawUser);
-        } catch (e) {
-            return;
-        }
-
-        const defaultPage = user.role === "admin" ? "/admin/dashboard" : "/worker/dashboard";
-
-        // Jab website dubara khule ("/") toh seedha last open page par le jaye
-        if (location.pathname === "/") {
-            const savedRoute = localStorage.getItem("lastVisitedRoute");
-            navigate(savedRoute && savedRoute !== "/" ? savedRoute : defaultPage, { replace: true });
-            return;
-        }
-
-        // Har page change ko yaad rakhe (bina Back button lock kiye)
-        localStorage.setItem("lastVisitedRoute", location.pathname);
-    }, [location.pathname, navigate]);
-
-    return null;
-}
-
+import AdminCardDetails from "./pages/AdminCardDetails";
 
 function App() {
     return (
@@ -64,6 +29,21 @@ function App() {
                 <Route
                     path="/admin/final-leads"
                     element={<AdminFinalLeads />}
+                />
+
+                <Route
+                    path="/admin/total-leads"
+                    element={<AdminCardDetails type="total" />}
+                />
+
+                <Route
+                    path="/admin/pending-leads"
+                    element={<AdminCardDetails type="pending" />}
+                />
+
+                <Route
+                    path="/admin/workers"
+                    element={<AdminCardDetails type="workers" />}
                 />
 
                 <Route

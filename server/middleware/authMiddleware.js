@@ -1,4 +1,3 @@
-
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 
@@ -25,6 +24,13 @@ const protect = async (req, res, next) => {
         if (!user) {
             return res.status(401).json({
                 message: "User not found"
+            });
+        }
+
+        // Block hote hi chalu session bhi turant band ho jaye
+        if (user.isBlocked) {
+            return res.status(403).json({
+                message: "Your account has been blocked by Admin."
             });
         }
 

@@ -8,21 +8,29 @@ function AdminDashboard() {
     const [dashboard, setDashboard] = useState(null);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(true);
-    const [period, setPeriod] = useState("all");
+
+    // Custom Date Calendar Filter states for Worker Performance
+    const [showDateFilter, setShowDateFilter] = useState(false);
+    const [startDate, setStartDate] = useState("");
+    const [endDate, setEndDate] = useState("");
 
     // Add Worker Form states
     const [showAddWorker, setShowAddWorker] = useState(false);
     const [workerForm, setWorkerForm] = useState({ name: "", email: "", password: "" });
     const [creatingWorker, setCreatingWorker] = useState(false);
     const [blockingId, setBlockingId] = useState(null);
+    const [deletingWorkerId, setDeletingWorkerId] = useState(null);
 
     const fetchDashboard = async (isInitial = false) => {
         if (isInitial) setLoading(true);
 
         try {
-            const response = await API.get(
-                `/admin/dashboard?period=${period}`
-            );
+            const params = new URLSearchParams();
+            if (startDate) params.append("startDate", startDate);
+            if (endDate) params.append("endDate", endDate);
+
+            const queryStr = params.toString() ? `?${params.toString()}` : "";
+            const response = await API.get(`/admin/dashboard${queryStr}`);
 
             setDashboard(response.data.dashboard);
             if (isInitial) setError("");
@@ -46,7 +54,7 @@ function AdminDashboard() {
         }, 8000);
 
         return () => clearInterval(interval);
-    }, [period]);
+    }, [startDate, endDate]);
 
     const handleCreateWorker = async (e) => {
         e.preventDefault();
@@ -84,6 +92,23 @@ function AdminDashboard() {
             alert(err.response?.data?.message || "Action failed.");
         } finally {
             setBlockingId(null);
+        }
+    };
+
+    const handleDeleteWorker = async (worker) => {
+        if (!window.confirm(`Are you sure you want to PERMANENTLY DELETE ${worker.name}? They will disappear forever until you add them again.`)) {
+            return;
+        }
+
+        setDeletingWorkerId(worker.workerId);
+        try {
+            const res = await API.delete(`/admin/workers/${worker.workerId}`);
+            alert(res.data.message);
+            fetchDashboard(false);
+        } catch (err) {
+            alert(err.response?.data?.message || "Unable to delete worker.");
+        } finally {
+            setDeletingWorkerId(null);
         }
     };
 
@@ -179,10 +204,14 @@ function AdminDashboard() {
                 </section>
             )}
 
-            {/* Dashboard Summary */}
+            {/* Dashboard Summary - All 4 Cards Clickable */}
             <div className="stats-grid">
 
-                <div className="stat-card">
+                <div
+                    className="stat-card"
+                    onClick={() => navigate("/admin/total-leads")}
+                    style={{ cursor: "pointer" }}
+                >
                     <h3>Total Leads</h3>
                     <h2>{dashboard.totalLeads}</h2>
                 </div>
@@ -196,12 +225,20 @@ function AdminDashboard() {
                     <h2>{dashboard.finalLeads}</h2>
                 </div>
 
-                <div className="stat-card">
+                <div
+                    className="stat-card"
+                    onClick={() => navigate("/admin/pending-leads")}
+                    style={{ cursor: "pointer" }}
+                >
                     <h3>Pending Leads</h3>
                     <h2>{dashboard.pendingLeads}</h2>
                 </div>
 
-                <div className="stat-card">
+                <div
+                    className="stat-card"
+                    onClick={() => navigate("/admin/workers")}
+                    style={{ cursor: "pointer" }}
+                >
                     <h3>Total Workers</h3>
                     <h2>{dashboard.totalWorkers}</h2>
                 </div>
@@ -211,21 +248,84 @@ function AdminDashboard() {
             {/* Worker Performance */}
             <section className="workers-section">
 
-                <div className="performance-header">
+                <div className="performance-header" style={{ flexWrap: "wrap", gap: "12px" }}>
                     <div>
                         <h2>Worker Performance</h2>
-                        <p>Compare worker performance by time period.</p>
+                        <p>
+                            {startDate || endDate
+                                ? `Showing data from ${startDate || "Beginning"} to ${endDate || "Today"}`
+                                : "Compare worker performance by time period (All Time)."}
+                        </p>
                     </div>
 
-                    <select
-                        value={period}
-                        onChange={(e) => setPeriod(e.target.value)}
-                    >
-                        <option value="all">All Time</option>
-                        <option value="day">Today</option>
-                        <option value="week">This Week</option>
-                        <option value="month">This Month</option>
-                    </select>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                        <button
+                            type="button"
+                            onClick={() => setShowDateFilter((prev) => !prev)}
+                            style={{
+                                padding: "8px 14px",
+                                borderRadius: "6px",
+                                border: "1px solid #cbd5e1",
+                                backgroundColor: "#ffffff",
+                                fontWeight: "600",
+                                cursor: "pointer"
+                            }}
+                        >
+                            📅 {showDateFilter ? "Hide Calendar" : "Customize Date"}
+                        </button>
+
+                        {showDateFilter && (
+                            <div style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "8px",
+                                backgroundColor: "#f8fafc",
+                                padding: "6px 10px",
+                                borderRadius: "8px",
+                                border: "1px solid #e2e8f0",
+                                flexWrap: "wrap"
+                            }}>
+                                <label style={{ fontSize: "13px", fontWeight: "500" }}>
+                                    From:{" "}
+                                    <input
+                                        type="date"
+                                        value={startDate}
+                                        onChange={(e) => setStartDate(e.target.value)}
+                                        style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #cbd5e1" }}
+                                    />
+                                </label>
+                                <label style={{ fontSize: "13px", fontWeight: "500" }}>
+                                    To:{" "}
+                                    <input
+                                        type="date"
+                                        value={endDate}
+                                        onChange={(e) => setEndDate(e.target.value)}
+                                        style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid #cbd5e1" }}
+                                    />
+                                </label>
+                                {(startDate || endDate) && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setStartDate("");
+                                            setEndDate("");
+                                        }}
+                                        style={{
+                                            padding: "4px 10px",
+                                            borderRadius: "4px",
+                                            border: "none",
+                                            backgroundColor: "#ef4444",
+                                            color: "#fff",
+                                            fontSize: "12px",
+                                            cursor: "pointer"
+                                        }}
+                                    >
+                                        Clear
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                    </div>
                 </div>
 
                 {workers.length === 0 ? (
@@ -239,31 +339,51 @@ function AdminDashboard() {
                                 <div
                                     className="worker-card"
                                     key={worker.workerId}
-                                    style={{ opacity: worker.isBlocked ? 0.7 : 1 }}
+                                    style={{ opacity: worker.isBlocked ? 0.75 : 1 }}
                                 >
-                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
                                         <h3>{worker.name}</h3>
-                                        <button
-                                            type="button"
-                                            disabled={blockingId === worker.workerId}
-                                            onClick={() => handleToggleBlock(worker)}
-                                            style={{
-                                                backgroundColor: worker.isBlocked ? "#dcfce7" : "#fee2e2",
-                                                color: worker.isBlocked ? "#166534" : "#dc2626",
-                                                border: `1px solid ${worker.isBlocked ? "#86efac" : "#fca5a5"}`,
-                                                borderRadius: "6px",
-                                                padding: "4px 10px",
-                                                fontSize: "12px",
-                                                fontWeight: "600",
-                                                cursor: "pointer"
-                                            }}
-                                        >
-                                            {blockingId === worker.workerId
-                                                ? "..."
-                                                : worker.isBlocked
-                                                    ? "Unblock"
-                                                    : "Block"}
-                                        </button>
+                                        <div style={{ display: "flex", gap: "6px" }}>
+                                            <button
+                                                type="button"
+                                                disabled={blockingId === worker.workerId}
+                                                onClick={() => handleToggleBlock(worker)}
+                                                style={{
+                                                    backgroundColor: worker.isBlocked ? "#dcfce7" : "#fee2e2",
+                                                    color: worker.isBlocked ? "#166534" : "#dc2626",
+                                                    border: `1px solid ${worker.isBlocked ? "#86efac" : "#fca5a5"}`,
+                                                    borderRadius: "6px",
+                                                    padding: "4px 10px",
+                                                    fontSize: "12px",
+                                                    fontWeight: "600",
+                                                    cursor: "pointer"
+                                                }}
+                                            >
+                                                {blockingId === worker.workerId
+                                                    ? "..."
+                                                    : worker.isBlocked
+                                                        ? "Unblock"
+                                                        : "Block"}
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                disabled={deletingWorkerId === worker.workerId}
+                                                onClick={() => handleDeleteWorker(worker)}
+                                                style={{
+                                                    backgroundColor: "#991b1b",
+                                                    color: "#ffffff",
+                                                    border: "1px solid #7f1d1d",
+                                                    borderRadius: "6px",
+                                                    padding: "4px 10px",
+                                                    fontSize: "12px",
+                                                    fontWeight: "600",
+                                                    cursor: "pointer"
+                                                }}
+                                            >
+                                                {deletingWorkerId === worker.workerId ? "..." : "Delete"}
+                                            </button>
+                                        </div>
                                     </div>
                                     <p>{worker.email} {worker.isBlocked && <strong style={{ color: "#dc2626" }}>(Blocked)</strong>}</p>
 

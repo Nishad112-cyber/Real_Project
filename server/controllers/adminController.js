@@ -20,64 +20,24 @@ const getDashboardStats = async (req, res) => {
             workflowStatus: "Final Submitted"
         });
 
-        // Performance period: day, week, month or all
-        const allowedPeriods = ["day", "week", "month"];
-
-        const period = allowedPeriods.includes(req.query.period)
-            ? req.query.period
-            : "all";
-
+        // Custom Date Range Filter (IST)
+        const { startDate, endDate } = req.query;
         let dateFilter = {};
 
-        if (period !== "all") {
-            // Indian Standard Time (IST)
-            const IST_OFFSET = 330;
-            const nowIST = new Date(Date.now() + IST_OFFSET * 60 * 1000);
-
-            let startIST;
-
-            if (period === "day") {
-                startIST = new Date(Date.UTC(
-                    nowIST.getUTCFullYear(),
-                    nowIST.getUTCMonth(),
-                    nowIST.getUTCDate()
-                ));
+        if (startDate || endDate) {
+            const receivedQuery = {};
+            if (startDate) {
+                receivedQuery.$gte = new Date(`${startDate}T00:00:00.000+05:30`);
             }
-
-            if (period === "week") {
-                const day = nowIST.getUTCDay();
-                const difference = (day + 6) % 7;
-
-                startIST = new Date(Date.UTC(
-                    nowIST.getUTCFullYear(),
-                    nowIST.getUTCMonth(),
-                    nowIST.getUTCDate() - difference
-                ));
+            if (endDate) {
+                receivedQuery.$lte = new Date(`${endDate}T23:59:59.999+05:30`);
             }
-
-            if (period === "month") {
-                startIST = new Date(Date.UTC(
-                    nowIST.getUTCFullYear(),
-                    nowIST.getUTCMonth(),
-                    1
-                ));
-            }
-
-            const startDate = new Date(
-                startIST.getTime() - IST_OFFSET * 60 * 1000
-            );
-
-            dateFilter = {
-                receivedAt: {
-                    $gte: startDate,
-                    $lte: new Date()
-                }
-            };
+            dateFilter = { receivedAt: receivedQuery };
         }
 
         const workers = await User.find({
             role: "worker"
-        }).select("name email isBlocked");
+        }).select("name email isBlocked createdAt");
 
         const workerStats = await Promise.all(
             workers.map(async (worker) => {
@@ -109,6 +69,7 @@ const getDashboardStats = async (req, res) => {
                     name: worker.name,
                     email: worker.email,
                     isBlocked: Boolean(worker.isBlocked),
+                    createdAt: worker.createdAt,
                     totalLeads: total,
                     finalLeads: final,
                     pendingLeads: pending,
@@ -125,7 +86,6 @@ const getDashboardStats = async (req, res) => {
                 finalLeads,
                 pendingLeads,
                 totalWorkers: workers.length,
-                performancePeriod: period,
                 workerStats
             }
         });
@@ -225,7 +185,6 @@ const approveFinalLead = async (req, res) => {
             });
         }
 
-        // Allow first-time approval or retry for an approved but unsynced lead
         const isNewApproval =
             lead.workflowStatus === "Final Submitted";
 
@@ -239,7 +198,6 @@ const approveFinalLead = async (req, res) => {
             });
         }
 
-        // Apply Admin edits only during first approval
         if (isNewApproval) {
             const {
                 customerName,
@@ -283,7 +241,6 @@ const approveFinalLead = async (req, res) => {
                 lead.workerSubmission.price = Number(price);
             }
 
-            // Approve lead
             lead.workflowStatus = "Approved";
             lead.status = "Final";
             lead.approvedAt = new Date();
@@ -292,7 +249,6 @@ const approveFinalLead = async (req, res) => {
             await lead.save();
         }
 
-        // Fetch approved lead
         const approvedLead = await Lead.findById(lead._id)
             .populate("assignedTo", "name email")
             .populate("approvedBy", "name email");
@@ -300,7 +256,6 @@ const approveFinalLead = async (req, res) => {
         let finalSheetSynced = false;
 
         try {
-            // Sync approved lead to Final Google Sheet
             await syncApprovedLeadToSheet(approvedLead);
 
             approvedLead.finalSheetSyncedAt = new Date();
@@ -332,7 +287,7 @@ const approveFinalLead = async (req, res) => {
     }
 };
 
-// Delete lead from CRM database only (Permanent block so it never re-appears)
+// Delete lead from CRM database only
 const deleteLead = async (req, res) => {
     try {
         const lead = await Lead.findById(req.params.id);
@@ -445,6 +400,38 @@ const toggleBlockWorker = async (req, res) => {
     }
 };
 
+// Admin permanently deletes a worker
+const deleteWorker = async (req, res) => {
+    try {
+        const worker = await User.findOne({ _id: req.params.id, role: "worker" });
+
+        if (!worker) {
+            return res.status(404).json({
+                success: false,
+                message: "Worker not found"
+            });
+        }
+
+        // Unassign leads assigned to this worker so leads remain safe
+        await Lead.updateMany(
+            { assignedTo: worker._id },
+            { $set: { assignedTo: null } }
+        );
+
+        await User.findByIdAndDelete(worker._id);
+
+        return res.status(200).json({
+            success: true,
+            message: `Worker ${worker.name} has been permanently deleted.`
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
 module.exports = {
     getDashboardStats,
     getAllLeads,
@@ -453,5 +440,6 @@ module.exports = {
     getFinalSubmissions,
     deleteLead,
     createWorker,
-    toggleBlockWorker
+    toggleBlockWorker,
+    deleteWorker
 };

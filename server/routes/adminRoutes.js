@@ -8,7 +8,8 @@ const {
     getFinalSubmissions,
     deleteLead,
     createWorker,
-    toggleBlockWorker
+    toggleBlockWorker,
+     deleteWorker
 } = require("../controllers/adminController");
 
 const { protect, adminOnly } = require("../middleware/authMiddleware");
@@ -53,5 +54,9 @@ router.delete(
 // Admin creates and blocks/unblocks workers
 router.post("/workers", protect, adminOnly, createWorker);
 router.put("/workers/:id/toggle-block", protect, adminOnly, toggleBlockWorker);
+
+router.delete("/workers/:id", deleteWorker);
+
+
 
 module.exports = router;
